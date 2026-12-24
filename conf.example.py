@@ -12,3 +12,9 @@ YT_PROXY = None
 # Optional extra Chromium launch args, e.g. ["--no-proxy-server"] when the host
 # has a system proxy that patchright inherits but cannot reach. Default empty.
 BROWSER_LAUNCH_ARGS = []
+
+# Human-like pacing for browser publishing (seconds).
+# Each UI step waits a random time in HUMAN_STEP_DELAY; typed text uses
+# HUMAN_TYPING_DELAY per character. Set either tuple to (0, 0) to disable.
+HUMAN_STEP_DELAY = (4.0, 5.0)
+HUMAN_TYPING_DELAY = (0.04, 0.10)

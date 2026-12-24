@@ -14,6 +14,8 @@ from patchright.async_api import async_playwright
 from conf import BASE_DIR, DEBUG_MODE, LOCAL_CHROME_HEADLESS, LOCAL_CHROME_PATH
 from uploader.base_video import BaseVideoUploader
 from utils.base_social_media import set_init_script
+from utils.human_pacing import pause as human_pause
+from utils.human_pacing import typing_delay_ms
 from utils.login_qrcode import build_login_qrcode_path
 from utils.login_qrcode import decode_qrcode_from_path
 from utils.login_qrcode import print_terminal_qrcode
@@ -378,21 +380,28 @@ class DouYinBaseUploader(BaseVideoUploader):
         # version_2(post/video) 发布页要等视频上传完才渲染表单（实测约 40s），故等待超时给到 120s
         title_input = page.locator('input[placeholder*="填写作品标题"]').first
         await title_input.wait_for(state="visible", timeout=120000)
-        await title_input.fill(title[:30])
+        await human_pause()
+        await title_input.click()
+        await title_input.fill("")
+        await page.keyboard.type(title[:30], delay=typing_delay_ms())
+        await human_pause()
 
         description_editor = page.locator('div.zone-container[contenteditable="true"]').first
         await description_editor.wait_for(state="visible", timeout=120000)
+        await human_pause()
         await description_editor.click()
         await page.keyboard.press("Control+KeyA")
         await page.keyboard.press("Delete")
 
         # 先填正文描述，再填 #话题（此前 description 参数未被写入，导致抖音只有标签没有正文）
         if description and description.strip():
-            await page.keyboard.type(description.strip())
+            await page.keyboard.type(description.strip(), delay=typing_delay_ms())
+            await human_pause()
 
         for tag in tags or []:
-            await page.keyboard.type(" #" + tag)
+            await page.keyboard.type(" #" + tag, delay=typing_delay_ms())
             await page.keyboard.press("Space")
+            await human_pause()
         await page.keyboard.press("Escape")  # 收起话题下拉，避免浮层拦截后续点击
 
     async def set_location(self, page: Page, location: str = ""):
@@ -1021,10 +1030,11 @@ class DouYinVideo(DouYinBaseUploader):
                     douyin_logger.debug(_msg("🧍", "还没进到视频发布页面，小人继续等一会"))
                     await asyncio.sleep(0.5)
 
-        await asyncio.sleep(1)
+        await human_pause()
         douyin_logger.info(_msg("✍️", "小人开始填标题、描述和话题"))
         await self.fill_title_and_description(page, self.title, self.desc, self.tags)
         douyin_logger.info(_msg("🏷️", f"小人一共贴了 {len(self.tags)} 个话题"))
+        await human_pause()
 
         while True:
             try:
@@ -1041,23 +1051,29 @@ class DouYinVideo(DouYinBaseUploader):
                 douyin_logger.debug(_msg("🧍", "小人还在等视频上传完成"))
                 await asyncio.sleep(2)
 
+        await human_pause()
+
         if self.productLink and self.productTitle:
             douyin_logger.info(_msg("🛒", "小人正在设置商品链接"))
             await self.set_product_link(page, self.productLink, self.productTitle)
             douyin_logger.info(_msg("🥳", "商品链接设置完成"))
+            await human_pause()
 
         # 自主声明：本项目成片含 AI 生成内容（TTS 配音 / AI 字幕 / AI 前贴片），
         # 按平台合规如实选「内容由AI生成」（与转载等并列，单选，无二级选项、无需填来源）。
         if not self.declaration:
             self.declaration = "内容由AI生成"
         await self.apply_self_declaration(page)
+        await human_pause()
 
         # 先归集：此时尚未打开封面弹窗，避免 dy-creator-content-portal 封面浮层拦截合集下拉
         # （实测：封面弹窗在 headless 下常滞留"检测中"未关闭，会盖住"添加合集"下拉）
         await self.apply_collection(page)
+        await human_pause()
 
         # 再设封面（放最后，关掉弹窗，避免残留浮层挡住发布按钮）
         await self.set_thumbnail(page)
+        await human_pause()
 
         third_part_element = '[class^="info"] > [class^="first-part"] div div.semi-switch'
         if await page.locator(third_part_element).count():
@@ -1066,7 +1082,10 @@ class DouYinVideo(DouYinBaseUploader):
 
         if self.publish_strategy == DOUYIN_PUBLISH_STRATEGY_SCHEDULED and self.publish_date != 0:
             await self.set_schedule_time_douyin(page, self.publish_date)
+            await human_pause()
 
+        # 发布前给一个“人看一遍再点”的停顿
+        await human_pause()
         sms_prompt_logged = False
         while True:
             try:
@@ -1197,7 +1216,7 @@ class DouYinNote(DouYinBaseUploader):
                 douyin_logger.debug(_msg("🧍", "小人还在等图片上传完成"))
                 await asyncio.sleep(0.5)
 
-        await asyncio.sleep(1)
+        await human_pause()
         douyin_logger.info(_msg("✍️", "小人开始填标题、描述和话题"))
         await self.fill_title_and_description(page, self.title, self.note, self.tags)
         title_len = len(self.title) if self.title else 0
@@ -1205,13 +1224,17 @@ class DouYinNote(DouYinBaseUploader):
         desc_and_tags_len = len(self.note or "") + (len(tags_text) + 2 if self.tags else 0)
         douyin_logger.info(_msg("📝", f"标题总字数: {title_len}，描述+话题总字数: {desc_and_tags_len}"))
         douyin_logger.info(_msg("🏷️", f"小人一共贴了 {len(self.tags)} 个话题"))
+        await human_pause()
 
         if self.bgm:
             await self.select_bgm(page, self.bgm)
+            await human_pause()
 
         if self.publish_strategy == DOUYIN_PUBLISH_STRATEGY_SCHEDULED and self.publish_date != 0:
             await self.set_schedule_time_douyin(page, self.publish_date)
+            await human_pause()
 
+        await human_pause()
         while True:
             try:
                 publish_button = page.get_by_role("button", name="发布", exact=True)
