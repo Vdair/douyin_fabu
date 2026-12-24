@@ -1,5 +1,7 @@
 # social-auto-upload
 
+> **本仓库（douyin_fabu）说明**：基于 [dreammis/social-auto-upload](https://github.com/dreammis/social-auto-upload) 的 fork（`ea11309`），当前聚焦抖音发布与拟人节奏改造。项目是什么、2026-12-24 完成了什么、后续规划见 [docs/2026-12-24-progress.md](./docs/2026-12-24-progress.md)。
+
 ![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/github/license/dreammis/social-auto-upload)
 ![Release](https://img.shields.io/github/v/release/dreammis/social-auto-upload?display_name=tag)
